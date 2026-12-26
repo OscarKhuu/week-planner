@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Week planner</title>
+<meta name="description" content="Set your hours, add tasks and goals, press Autoschedule, and get a planned week.">
+<meta property="og:title" content="Week planner">
+<meta property="og:description" content="Set your hours, add tasks and goals, press Autoschedule, and get a planned week.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Lilac field, white timetable, ink type, one vermilion accent. Night: the same on deep plum. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15111f);--ink:light-dark(#1b1333,#f1ecff);--soft:light-dark(#5d5478,#b3a8d0);--head:light-dark(#cbbcff,#34276a);--line:light-dark(#e2dcf2,#352c4d);--free:light-dark(#f1ecff,#211a33);--sleep:light-dark(#a795e0,#0b0812);--accent:light-dark(#d5300f,#ff7d5c);--onaccent:light-dark(#fff,#1b0a05);--panel:light-dark(#f1ecff,#211a33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1,h2,h3{font-family:"Familjen Grotesk",Figtree,sans-serif;line-height:1.1;margin:0;font-weight:700}
+h2{font-size:22px}p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:none;font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+button.text{border:0;padding:0 8px;text-decoration:underline;text-underline-offset:3px}
+input:not([type=checkbox],[type=radio]),select{width:100%;height:44px;padding:0 10px;border:1.5px solid var(--soft);border-radius:8px;background:var(--bg)}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--accent);flex:none;margin:0}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:1360px;margin:auto;padding-inline:max(16px,2.5vw)}
+.c0{--c:#ff9d7e}.c1{--c:#ffd666}.c2{--c:#8ccff2}.c3{--c:#9adbb8}.c4{--c:#f6a5cd}.c5{--c:#d9c7a3}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-view="week">
+
+<style>
+header{background:var(--head);padding-block:20px 0}
+.top{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between}
+.when{display:flex;align-items:center;gap:6px}
+.when button{width:44px;padding:0;display:grid;place-items:center;border-color:transparent}
+.when button:hover{border-color:var(--ink)}
+h1{font-size:clamp(30px,4.6vw,46px);letter-spacing:-.02em;padding-inline:2px}
+.when #today{width:auto;padding:0 14px;border-color:var(--ink)}
+#auto{min-height:54px;padding:0 26px;font-size:18px;border-radius:12px}
+#sum{margin-top:8px;font-size:16px}
+#sum b{font-weight:700}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px;align-items:end}
+nav button{border:0;border-radius:10px 10px 0 0;padding:0 16px}
+nav button[aria-pressed=true]{background:var(--bg)}
+nav .gap{flex:1}
+#v-todo{display:none}
+#note{background:var(--ink);color:var(--bg);padding-block:10px}
+</style>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div class="when">
+        <button id="prev" aria-label="Previous week"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h1 id="range">Week planner</h1>
+        <button id="next" aria-label="Next week"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button id="today">This week</button>
+      </div>
+      <button id="auto" class="main">Autoschedule</button>
+    </div>
+    <p id="sum">Loading your plan</p>
+    <nav aria-label="Views">
+      <button id="v-week" data-view="week" aria-pressed="true">Week</button>
+      <button id="v-todo" data-view="todo" aria-pressed="false">To do</button>
+      <button id="v-hours" data-view="hours" aria-pressed="false">Hours<span class="wide"> and rules</span></button>
+      <span class="gap"></span>
+      <button id="undo" disabled>Undo</button>
+      <button id="clear">Clear<span class="wide"> plan</span></button>
+    </nav>
+  </div>
+</header>
+<div id="note" role="status" hidden><div class="wrap" id="notet"></div></div>
+
+<style>
+main{display:grid;grid-template-columns:350px minmax(0,1fr);gap:28px;padding-block:24px 64px;align-items:start}
+aside{display:grid;gap:26px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.hd button{border-color:var(--soft)}
+ul{list-style:none;margin:0;padding:0}
+.it{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1.5px solid var(--line)}
+.tick{flex:none;width:44px;padding:0;border:0;display:grid;place-items:center}
+.tick i{width:26px;height:26px;border-radius:50%;background:var(--c);color:#1b1333;display:grid;place-items:center}
+.task .tick svg{opacity:0}.task .tick:hover svg,.done .tick svg{opacity:1}
+.goal .tick i{border-radius:8px}
+.it .open{flex:1;border:0;padding:4px 0 6px;text-align:start;font-weight:400;border-radius:4px}
+.it strong{display:block;font-weight:600;overflow-wrap:anywhere}
+.done strong{text-decoration:line-through;color:var(--soft)}
+.it small,.sub{font-size:14px;color:var(--soft);display:block}
+.late{color:var(--accent);font-weight:600}
+.bar{display:flex;height:7px;border-radius:4px;background:var(--line);margin-top:7px;overflow:hidden}
+.bar i{background:var(--c);filter:saturate(1.3) brightness(.86)}.bar i+i{filter:none;opacity:.6}
+.panel{background:var(--panel);border-radius:14px;padding:16px}
+.panel h2{font-size:19px;margin-bottom:4px}
+.panel li{padding:10px 0;border-top:1.5px solid var(--line)}.panel ul{margin-top:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.panel li .row{margin-top:4px;margin-inline-start:-8px}
+.panel li button{min-height:44px}
+.panel li strong{font-weight:600}
+ol{margin:10px 0 14px;padding-inline-start:20px}ol li{padding:3px 0!important;border:0!important}
+</style>
+<main class="wrap">
+  <aside id="side" aria-label="To do">
+    <section id="start" class="panel" hidden>
+      <h2>Plan your first week</h2>
+      <ol><li>Set the hours you can work</li><li>Add tasks and goals</li><li>Press Autoschedule</li></ol>
+      <div class="row"><button id="s-hours">Set my hours</button><button id="s-demo">Try an example week</button></div>
+    </section>
+    <section id="miss" class="panel" hidden></section>
+    <section id="carry" class="panel" hidden></section>
+    <section><div class="hd"><h2>Tasks</h2><button data-add="task" id="add-task">Add task</button></div><ul id="tasks"></ul></section>
+    <section><div class="hd"><h2>Goals</h2><button data-add="goal" id="add-goal">Add goal</button></div><ul id="goals"></ul></section>
+    <section><div class="hd"><h2>Fixed events</h2><button data-add="event" id="add-event">Add event</button></div><ul id="events"></ul></section>
+  </aside>
+
+<style>
+#week{--h:46px}
+.days,.cal{display:grid;grid-template-columns:46px repeat(7,minmax(0,1fr))}
+.days{position:sticky;top:0;z-index:5;background:var(--bg);padding-bottom:8px}
+.days button{border:0;border-radius:8px;padding:4px 6px;text-align:start;font-weight:600;line-height:1.2;cursor:default}
+.days b{display:block;font:700 20px "Familjen Grotesk",sans-serif}
+.days .now b{color:var(--accent)}
+.days .bar{margin-top:5px;height:6px}.days .bar i{background:var(--ink);filter:none}
+.days small{font-size:13px;font-weight:500;color:var(--soft)}
+.cal{border-bottom:1.5px solid var(--line)}
+.time{position:relative}
+.time span{position:absolute;right:8px;font-size:13px;color:var(--soft);transform:translateY(-50%)}
+.time span:first-child{transform:none}
+.col{position:relative;border-inline-start:1.5px solid var(--line);cursor:cell}
+.col::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px var(--h))}
+.z{position:absolute;inset-inline:0;padding:3px 6px;font-size:13px;color:var(--soft)}
+.z.f{background:var(--free)}.z.s{background:var(--sleep);color:var(--ink)}
+.b{position:absolute;inset-inline:2px 3px;z-index:2;min-height:0;padding:2px 6px;border-radius:6px;border:0;background:var(--c);color:#1b1333;text-align:start;font-size:14px;line-height:1.2;font-weight:600;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;user-select:none;cursor:grab}
+.b span{overflow:hidden;overflow-wrap:break-word}
+.b span{hyphens:auto}.b small i{font-style:normal}
+.b.one{padding-block:0;line-height:17px}.b.one span{white-space:nowrap;text-overflow:ellipsis;flex:none}
+.b.pair span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;flex:none}
+.b small{font-size:13px;font-weight:500;white-space:nowrap}
+.b.goal{background:color-mix(in srgb,var(--c) 30%,var(--bg));border:2px solid var(--c);color:var(--ink);padding:1px 5px}
+.b.ev{background:var(--ink);color:var(--bg);cursor:pointer}
+.b.ok{opacity:.55}.b.ok span{text-decoration:line-through}
+.b.missed{background:none;border:2px dashed var(--c);color:var(--ink)}
+.b.drag{z-index:9;cursor:grabbing;box-shadow:0 6px 18px #0004;opacity:.92}
+.b svg{position:absolute;right:4px;bottom:4px}
+.b em{position:absolute;inset:auto 0 0;height:7px;cursor:ns-resize}
+.nl{position:absolute;inset-inline:0;height:2px;background:var(--accent);z-index:3;pointer-events:none}
+.nl::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.hint{margin-top:12px;font-size:14px;color:var(--soft)}
+</style>
+  <section id="week" aria-label="Week calendar">
+    <div class="days" id="days"></div>
+    <div class="cal" id="cal"></div>
+    <p class="hint" id="hint">Select a session to tick it off or change it. Drag to move it, and it stays put when you autoschedule. Select an empty space to add a fixed event.</p>
+  </section>
+
+<style>
+#hours{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:36px;align-items:start}
+#hours h2{margin-bottom:6px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:8px}
+.seg label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1.5px solid var(--soft);border-radius:10px;font-weight:600;cursor:pointer}
+.seg label:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.seg i{width:20px;height:20px;border-radius:5px;border:1.5px solid var(--soft)}
+.pw{background:var(--bg)}.pf{background:light-dark(#d9ccff,#4a3c78)}.ps{background:light-dark(#3a2d66,#08060e)}
+.paint{display:grid;grid-template-columns:46px repeat(7,minmax(0,1fr));margin-top:16px;user-select:none}
+.paint b{padding:4px 2px 8px;text-align:center;font-size:15px}
+.paint .g{display:grid;grid-template-rows:repeat(48,15px);border-inline-start:1.5px solid var(--line);touch-action:none;cursor:crosshair}
+.paint .g i{border-top:1px solid transparent}.paint .g i:nth-child(odd){border-top-color:light-dark(#b9acde,#554885)}
+.paint .g i.sel{box-shadow:inset 0 0 0 9px var(--accent)}
+.paint .t{position:relative}.paint .t span{position:absolute;right:8px;font-size:13px;color:var(--soft);transform:translateY(-50%)}
+.stackf{display:grid;gap:14px}
+.f{display:grid;gap:5px;font-weight:600;font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600;font-size:15px}
+#rules{display:grid;gap:30px}
+</style>
+  <section id="hours" aria-label="Hours and rules" hidden>
+    <div>
+      <h2>When can you work?</h2>
+      <p class="sub" id="scopenote">Pick a kind of time, then drag across the grid.</p>
+      <div class="row" style="margin-top:14px;gap:14px 24px">
+        <div class="seg" id="brush" role="radiogroup" aria-label="Kind of time">
+          <label><input type="radio" name="brush" id="br-w" value="w" checked><i class="pw"></i>Work</label>
+          <label><input type="radio" name="brush" id="br-f" value="f"><i class="pf"></i>Free time</label>
+          <label><input type="radio" name="brush" id="br-s" value="s"><i class="ps"></i>Sleep</label>
+        </div>
+        <label class="f" style="grid-auto-flow:column;align-items:center;gap:10px">Applies to
+          <select id="scope" style="width:auto"><option value="all">Every week</option><option value="one">Only this week</option></select></label>
+      </div>
+      <div class="paint" id="paint"></div>
+    </div>
+    <div id="rules">
+      <section class="stackf"><h2>Start from a pattern</h2><div class="row" id="presets"></div></section>
+      <form class="stackf" id="fill"><h2>Or set a block of time</h2>
+        <label class="f">Days<select id="r-days"></select></label>
+        <div class="two"><label class="f">From<select id="r-from"></select></label><label class="f">To<select id="r-to"></select></label></div>
+        <label class="f">Use it for<select id="r-kind"><option value="w">Work</option><option value="f">Free time</option><option value="s">Sleep</option></select></label>
+        <button>Set these hours</button></form>
+      <section class="stackf"><h2>Scheduling rules</h2>
+        <label class="f">Most planned work in a day<select id="o-cap"></select></label>
+        <label class="f">Break between sessions<select id="o-brk"><option value="0">None</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option></select></label>
+        <label class="chk"><input type="checkbox" id="o-carry">Carry unfinished tasks over automatically</label></section>
+    </div>
+  </section>
+</main>
+
+<style>
+dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);padding:24px;width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:#1b133399}
+dialog form{display:grid;gap:14px}
+dialog h2{font-size:26px}
+dialog hr{border:0;border-top:1.5px solid var(--line);margin:0;width:100%}
+.end{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.sw{display:flex;gap:6px;flex-wrap:wrap}.sw label{width:44px;height:44px;border-radius:10px;background:var(--c);display:grid;place-items:center;cursor:pointer}
+.sw input{accent-color:#1b1333}
+.err{color:var(--accent);font-weight:600}
+#toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:20;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 10px 8px 18px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 24px);min-height:52px}
+#toast button{border-color:var(--bg)}
+@media(max-width:1000px){
+  main{grid-template-columns:minmax(0,1fr)}#v-todo{display:block}
+  body[data-view=week] aside,body[data-view=todo] #week{display:none}
+  #hours{grid-template-columns:minmax(0,1fr)}.b small i{display:none}
+}
+@media(max-width:640px){
+  .when{flex:1 1 100%;justify-content:space-between}.when #today{padding:0 10px}#auto{width:100%}
+  h1{font-size:23px;flex:1;text-align:center;white-space:nowrap}.wide{display:none}
+  nav button{padding:0 11px;font-size:15px}nav .gap{flex:1 1 0}
+  .days{grid-template-columns:repeat(7,minmax(0,1fr))}.days>span,.days small{display:none}
+  .days button{text-align:center;cursor:pointer;padding:6px 2px}.days button.on{background:var(--head)}
+  .cal{grid-template-columns:46px minmax(0,1fr)}.cal .col{display:none}.cal .col.on{display:block}
+  #week{--h:54px}
+}
+</style>
+<dialog id="dlg" aria-labelledby="dt"><form id="form" novalidate></form></dialog>
+<div id="toast" role="status" hidden><span id="tt"></span><button id="tu">Undo</button></div>
+
+<script src="schedule.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
